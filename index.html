@@ -52,7 +52,7 @@ a{color:var(--ac)}
 .bt2 th{background:#c8c8c8;font-size:13px}.bt2 th.v{font-size:8.5px;text-align:center;padding:2px;width:32px}.bt2 td.c{text-align:center}.bt2 .nw{white-space:nowrap}
 .bt2 tr.sec td{border:none;font-weight:bold;font-size:14px;padding:12px 0 4px}
 .bfoot{position:absolute;left:38px;right:38px;bottom:22px;font-size:9px;color:#333}
-.bfull{position:fixed;inset:0;background:#fff;z-index:50;overflow:hidden}.bfull .bmp{position:absolute;left:0;top:0;transform-origin:0 0}
+.bfull{position:fixed;inset:0;background:#fff;z-index:50;overflow:hidden}.bfull .bmp{position:absolute;left:0;top:0;transform-origin:0 0}.bfull.hoch::after{content:"📱 Handy quer drehen";position:absolute;left:0;right:0;bottom:calc(30px + env(safe-area-inset-bottom));text-align:center;color:#667085;font:15px -apple-system,sans-serif}
 @media print{
   @page{size:A4 landscape;margin:0}
   body{background:#fff}header,nav,.seg,.small,.btn{display:none!important}main{padding:0;max-width:none}
@@ -214,16 +214,17 @@ function vArzt(){
     <table class="bt2"><tr><th style="width:15%">Wirkstoff</th><th style="width:25%">Handelsname</th><th>Stärke</th><th>Form</th><th class="v">mor-<br>gens</th><th class="v">mit-<br>tags</th><th class="v">abends</th><th class="v">zur<br>Nacht</th><th>Einheit</th><th style="width:16%">Hinweise</th><th style="width:11%">Grund</th></tr>${body}</table>
     <div class="bfoot">Für Vollständigkeit und Aktualität des Medikationsplans wird keine Gewähr übernommen. · Abschrift des Praxis-Ausdrucks, Code 1:1 übernommen – maßgeblich ist das Original der Praxis.</div></div></div>`}).join("");
   setTimeout(fitBmp,0);
-  return `<div class="small" style="margin:4px 0 8px">Ausdruck der Praxis vom ${esc(P.ausgedruckt)} · Antippen für Vollbild (Handy quer halten)</div>${html}
+  return `<div class="small" style="margin:4px 0 8px">Ausdruck der Praxis vom ${esc(P.ausgedruckt)} · Antippen für Vollbild, dann Handy quer drehen</div>${html}
   <button class="btn" style="margin-top:6px" onclick="window.print()">Drucken / als PDF sichern</button>`;
 }
 function bmpFull(el){
-  const o=document.createElement("div");o.className="bfull";o.onclick=()=>o.remove();
-  const b=el.firstElementChild.cloneNode(true);b.style.transform="none";o.appendChild(b);document.body.appendChild(o);
-  const w=b.offsetWidth,h=b.offsetHeight,s=Math.min(innerHeight/w,innerWidth/h);
-  b.style.transform=`rotate(90deg) scale(${s})`;
-  const r=b.getBoundingClientRect();
-  b.style.transform=`translate(${(innerWidth-r.width)/2-r.left}px,${(innerHeight-r.height)/2-r.top}px) rotate(90deg) scale(${s})`;
+  const o=document.createElement("div");o.className="bfull";
+  const b=el.firstElementChild.cloneNode(true);o.appendChild(b);document.body.appendChild(o);
+  const fit=()=>{b.style.transform="none";const w=b.offsetWidth,h=b.offsetHeight,s=Math.min(innerWidth/w,innerHeight/h);
+    b.style.transform=`translate(${(innerWidth-w*s)/2}px,${(innerHeight-h*s)/2}px) scale(${s})`;
+    o.classList.toggle("hoch",innerHeight>innerWidth)};
+  o.onclick=()=>{removeEventListener("resize",fit);o.remove()};
+  addEventListener("resize",fit);fit();setTimeout(fit,300);
 }
 function fitBmp(){document.querySelectorAll(".bwrap").forEach(w=>{const s=w.clientWidth/1123,b=w.firstElementChild;b.style.transform=`scale(${s})`;w.style.height=(b.offsetHeight*s)+"px"})}
 addEventListener("resize",fitBmp);
