@@ -4,8 +4,16 @@ const SB_URL = "https://reithvwizkydktydpwni.supabase.co"
 const SB_KEY = "sb_publishable_BhaAQzt8wwHf2RZctuwhIA_MPz2nkvj"
 const K_MAIL = "schichtplaner_email", K_PW = "schichtplaner_pw"   // gleicher Login wie Schichtkalender
 const MONATE_ZURUECK = 12, MONATE_VOR = 12
-const FILTER = /\(\s*Oma\s*\)/i          // nur Termine mit "(Oma)" im Titel (aus allen Kalendern)
-const PREFIX = /\s*\(\s*Oma\s*\)\s*/gi  // "Kardiologe (Oma)" → "Kardiologe"
+const FILTER = /\([^)]*\bOma\b[^)]*\)/i   // "(Oma)" oder "(Oma, Curaplan)" irgendwo im Titel, aus allen Kalendern
+
+// "Dr. Scheld (Oma, Curaplan)" → "Dr. Scheld (Curaplan)", "Kardiologe (Oma)" → "Kardiologe"
+function sauberTitel(t) {
+  return t.replace(/\(([^)]*)\)/g, (m, inner) => {
+    if (!/\bOma\b/i.test(inner)) return m
+    const rest = inner.split(/[,;/]/).map(x => x.trim()).filter(x => x && !/^Oma$/i.test(x))
+    return rest.length ? `(${rest.join(", ")})` : ""
+  }).replace(/\s+/g, " ").trim()
+}
 
 // ---------- Login ----------
 async function login() {
@@ -53,7 +61,7 @@ const events = (await CalendarEvent.between(von, bis)).filter(e => FILTER.test(e
 
 const rows = events.map(e => ({
   uid: e.identifier + "_" + e.startDate.toISOString(),
-  titel: (e.title || "Termin").replace(PREFIX, " ").trim() || "Termin",
+  titel: sauberTitel(e.title || "") || "Termin",
   start: e.startDate.toISOString(),
   ende: e.endDate ? e.endDate.toISOString() : null,
   ganztag: !!e.isAllDay,
