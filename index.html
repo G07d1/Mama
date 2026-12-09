@@ -10,7 +10,8 @@
 <title>Mama</title>
 <style>
 :root{--bg:#f4f6f8;--card:#fff;--tx:#14181f;--mu:#667085;--li:#e4e7ec;--ac:#0f766e;--acs:#ccfbf1;--red:#c0392b;--reds:#fdecea;--org:#b45309;--orgs:#fef3c7;--grn:#15803d;--grns:#dcfce7}
-@media (prefers-color-scheme:dark){:root{--bg:#0e1116;--card:#171b22;--tx:#e8eaed;--mu:#98a2b3;--li:#2a303a;--ac:#2dd4bf;--acs:#123c38;--red:#f87171;--reds:#3b1717;--org:#fbbf24;--orgs:#3a2c0b;--grn:#4ade80;--grns:#11301d}}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0e1116;--card:#171b22;--tx:#e8eaed;--mu:#98a2b3;--li:#2a303a;--ac:#2dd4bf;--acs:#123c38;--red:#f87171;--reds:#3b1717;--org:#fbbf24;--orgs:#3a2c0b;--grn:#4ade80;--grns:#11301d;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0e1116;--card:#171b22;--tx:#e8eaed;--mu:#98a2b3;--li:#2a303a;--ac:#2dd4bf;--acs:#123c38;--red:#f87171;--reds:#3b1717;--org:#fbbf24;--orgs:#3a2c0b;--grn:#4ade80;--grns:#11301d;color-scheme:dark}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
 header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(env(safe-area-inset-top) + 10px) 16px 8px}
 h1{font-size:22px;margin:0}.sub{color:var(--mu);font-size:13px}
@@ -64,6 +65,10 @@ a{color:var(--ac)}
 <body>
 <div id="app"></div>
 <script>
+let THEME="auto";try{THEME=localStorage.getItem("mama_theme")||"auto"}catch(e){}
+function applyTheme(){if(THEME==="auto")document.documentElement.removeAttribute("data-theme");else document.documentElement.setAttribute("data-theme",THEME)}
+function cycleTheme(){THEME={auto:"light",light:"dark",dark:"auto"}[THEME];try{localStorage.setItem("mama_theme",THEME)}catch(e){}applyTheme();render()}
+applyTheme();
 const SB_URL="https://reithvwizkydktydpwni.supabase.co";
 const SB_KEY="sb_publishable_BhaAQzt8wwHf2RZctuwhIA_MPz2nkvj";
 const BUCKET="mama-docs";
@@ -298,7 +303,7 @@ function logout(){saveSess(null);vLogin()}
 function render(){
   const titles={home:["Mama","Gesundheits-Übersicht"],termine:["Termine","Arzttermine"],labs:["Blutwerte",""],meds:["Mediplan",`Stand ${fmtD(D.medStand)}`],qs:["Fragen","Für den nächsten Arzttermin"],docs:["Dokumente",""]};
   const body={home:vHome,termine:vTermine,labs:vLabs,meds:vMeds,qs:vQs,docs:vDocs}[tab]();
-  shell(titles[tab][0],titles[tab][1]+(tab==="home"?` · <a onclick="logout()">Abmelden</a>`:""),body);
+  shell(titles[tab][0],titles[tab][1]+(tab==="home"?` · <a onclick="cycleTheme()">${{auto:"🌗 Auto",light:"☀️ Hell",dark:"🌙 Dunkel"}[THEME]}</a> · <a onclick="logout()">Abmelden</a>`:""),body);
 }
 async function refresh(){await loadAll();render()}
 async function start(){
