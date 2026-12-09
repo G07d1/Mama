@@ -42,6 +42,23 @@ svg text{fill:var(--mu);font-size:10px}
 .err{color:var(--red);font-size:14px;min-height:20px}
 .empty{color:var(--mu);text-align:center;padding:20px 0}
 a{color:var(--ac)}
+.seg button{font-size:13px;padding:7px 2px}
+.bwrap{overflow:hidden;margin:0 0 10px;border-radius:6px;border:1px solid var(--li)}
+.bmp{width:1123px;min-height:794px;background:#fff;color:#000;padding:34px 38px;transform-origin:0 0;position:relative;font-family:Arial,Helvetica,sans-serif;font-size:12.5px}
+.btop{display:flex;gap:16px;margin-bottom:12px}.bt{width:230px}.bt h1{font-size:27px;margin:0 0 4px}
+.binfo{flex:1;border:1px solid #000;padding:8px 12px;display:flex;flex-direction:column;justify-content:space-between;font-size:14px}
+.bl{display:flex;justify-content:space-between}.bc{width:160px;height:160px}.bcode{width:160px;height:160px;display:block}
+.bt2{border-collapse:collapse;width:100%}.bt2 th,.bt2 td{border:1px solid #000;padding:4px 6px;vertical-align:top;text-align:left}
+.bt2 th{background:#c8c8c8;font-size:13px}.bt2 th.v{font-size:8.5px;text-align:center;padding:2px;width:32px}.bt2 td.c{text-align:center}.bt2 .nw{white-space:nowrap}
+.bt2 tr.sec td{border:none;font-weight:bold;font-size:14px;padding:12px 0 4px}
+.bfoot{position:absolute;left:38px;right:38px;bottom:22px;font-size:9px;color:#333}
+.bfull{position:fixed;inset:0;background:#fff;z-index:50;overflow:hidden}.bfull .bmp{position:absolute;left:0;top:0;transform-origin:0 0}
+@media print{
+  @page{size:A4 landscape;margin:0}
+  body{background:#fff}header,nav,.seg,.small,.btn{display:none!important}main{padding:0;max-width:none}
+  .bwrap{border:0;border-radius:0;margin:0;height:auto!important;overflow:visible;page-break-after:always}
+  .bmp{transform:none!important;width:297mm;height:209mm;min-height:0}
+}
 </style>
 </head>
 <body>
@@ -88,7 +105,9 @@ async function loadAll(){
     rest("mama_questions","?select=*&order=done,created_at"),
     rest("mama_docs","?select=*&order=datum.desc.nullslast,id.desc")]);
   const ms=meds.length?meds[0].stand:null;
-  D={labs,meds:meds.filter(m=>m.stand===ms),medStand:ms,log,qs,docs};
+  let plan=null,codes=[];
+  if(ms){[plan,codes]=await Promise.all([rest("mama_plan",`?stand=eq.${ms}`),rest("mama_plan_codes",`?stand=eq.${ms}&order=seite`)]);plan=plan[0]||null}
+  D={labs,meds:meds.filter(m=>m.stand===ms),medStand:ms,log,qs,docs,plan,codes};
 }
 function labSeries(){ // name -> sorted points
   const m={};D.labs.forEach(l=>{(m[l.name]=m[l.name]||{name:l.name,gruppe:l.gruppe,sort:l.sort,pts:[]}).pts.push(l)});
@@ -153,7 +172,7 @@ function vLabs(){
 }
 
 function vMeds(){
-  const seg=`<div class="seg"><button class="${medView==="zeit"?"on":""}" onclick="medView='zeit';render()">Tageszeit</button><button class="${medView==="liste"?"on":""}" onclick="medView='liste';render()">Liste</button><button class="${medView==="log"?"on":""}" onclick="medView='log';render()">Änderungen</button></div>`;
+  const seg=`<div class="seg"><button class="${medView==="zeit"?"on":""}" onclick="medView='zeit';render()">Tageszeit</button><button class="${medView==="liste"?"on":""}" onclick="medView='liste';render()">Liste</button><button class="${medView==="log"?"on":""}" onclick="medView='log';render()">Änderungen</button><button class="${medView==="arzt"?"on":""}" onclick="medView='arzt';render()">Für Arzt</button></div>`;
   const dauer=D.meds.filter(m=>m.abschnitt==="dauer"),bes=D.meds.filter(m=>m.abschnitt==="besonders"),bed=D.meds.filter(m=>m.abschnitt==="bedarf");
   const nm=m=>`<b>${esc(m.wirkstoff||m.handelsname)}</b> ${esc(m.staerke||"")}`;
   if(medView==="zeit"){
@@ -164,12 +183,50 @@ function vMeds(){
       <div class="card"><h2>Zu besonderen Zeiten</h2>${bes.map(m=>`<div class="med">${nm(m)}<div class="small">${esc([m.hinweis,[m.mo,m.mi,m.ab,m.na].every(x=>x)?[m.mo,m.mi,m.ab,m.na].join("-"):"",m.grund].filter(Boolean).join(" · "))}</div></div>`).join("")}</div>
       <div class="card"><h2>Bei Bedarf</h2>${bed.map(m=>`<div class="med">${nm(m)}<div class="small">${esc([m.hinweis,[m.mo,m.mi,m.ab,m.na].every(x=>x)?"bis "+[m.mo,m.mi,m.ab,m.na].join("-")+" "+(m.einheit||""):"",m.grund].filter(Boolean).join(" · "))}</div></div>`).join("")}</div>`;
   }
+  if(medView==="arzt") return seg+vArzt();
   if(medView==="liste"){
     const blk=(t,l)=>`<div class="card"><h2>${t}</h2>${l.map(m=>`<div class="med">${nm(m)} · ${esc(m.form||"")}<div class="small">${esc(m.handelsname)}</div><div class="small">${[m.mo,m.mi,m.ab,m.na].every(x=>x)?[m.mo,m.mi,m.ab,m.na].join(" - ")+(m.einheit?" "+esc(m.einheit):""):""} ${esc([m.hinweis,m.grund].filter(Boolean).join(" · "))}</div></div>`).join("")}</div>`;
     return seg+blk("Dauermedikation",dauer)+blk("Zu besonderen Zeiten",bes)+blk("Bedarfsmedikation",bed);
   }
   return seg+`<div class="card"><h2>Änderungsprotokoll</h2>${D.log.map(e=>`<div class="row"><span class="n">${esc(e.text)}<div class="small">${esc(e.art)}</div></span><span class="v small">${fmtD(e.datum)}</span></div>`).join("")||'<div class="empty">Noch nichts</div>'}</div>`;
 }
+
+/* ---------- Bundeseinheitlicher Medikationsplan (Arzt-Ansicht) ---------- */
+function codeSvg(mod){
+  if(!mod) return "";
+  const [n,b64]=mod.split(":"),N=+n,raw=atob(b64);let r="";
+  for(let i=0;i<N*N;i++){if((raw.charCodeAt(i>>3)>>(7-(i&7)))&1)r+=`<rect x="${i%N+1}" y="${(i/N|0)+1}" width="1.02" height="1.02"/>`}
+  return `<svg viewBox="0 0 ${N+2} ${N+2}" shape-rendering="crispEdges" class="bcode"><rect width="100%" height="100%" fill="#fff"/><g fill="#000">${r}</g></svg>`;
+}
+function vArzt(){
+  const P=D.plan;if(!P) return `<div class="card empty">Kein Arzt-Ausdruck hinterlegt.</div>`;
+  const pages=[...new Set(D.meds.map(m=>m.seite||1))].sort(),z=pages.length;
+  const row=m=>{const d=[m.mo,m.mi,m.ab,m.na].every(x=>x==null)?["","","",""]:[m.mo,m.mi,m.ab,m.na];
+    return `<tr><td>${esc(m.wirkstoff||"").replace(" / ","<br>")}</td><td>${esc(m.handelsname)}</td><td class="nw">${esc(m.staerke||"").replace(" / ","<br>")}</td><td>${esc(m.form||"")}</td>${d.map(x=>`<td class="c">${esc(x??"")}</td>`).join("")}<td>${esc(m.einheit||"")}</td><td>${esc(m.hinweis||"")}</td><td>${esc(m.grund||"")}</td></tr>`};
+  const sec=t=>`<tr class="sec"><td colspan="11">${t}</td></tr>`;
+  const html=pages.map(p=>{const L=D.meds.filter(m=>(m.seite||1)===p),code=(D.codes.find(c=>c.seite===p)||{}).modules;
+    const g=a=>L.filter(m=>m.abschnitt===a);
+    const body=(g("dauer").length?(p>1?sec("Dauermedikation"):"")+g("dauer").map(row).join(""):"")+(g("besonders").length?sec("zu besonderen Zeiten anzuwendende Medikamente")+g("besonders").map(row).join(""):"")+(g("bedarf").length?sec("Bedarfsmedikation")+g("bedarf").map(row).join(""):"");
+    return `<div class="bwrap" onclick="bmpFull(this)"><div class="bmp"><div class="btop"><div class="bt"><h1>Medikationsplan</h1><div>Seite ${p} von ${z}</div></div>
+    <div class="binfo"><div class="bl"><span>für: <b>${esc(P.patient)}</b></span><span>geb. am: <b>${esc(P.geb)}</b></span></div>
+    <div class="bl" style="align-items:flex-end"><div>ausgedruckt von:<br>${esc(P.arzt)}<br>${esc(P.adresse)}<br>Tel: ${esc(P.tel)}</div><div>ausgedruckt: ${esc(P.ausgedruckt)}</div></div></div>
+    <div class="bc">${codeSvg(code)}</div></div>
+    <table class="bt2"><tr><th style="width:15%">Wirkstoff</th><th style="width:25%">Handelsname</th><th>Stärke</th><th>Form</th><th class="v">mor-<br>gens</th><th class="v">mit-<br>tags</th><th class="v">abends</th><th class="v">zur<br>Nacht</th><th>Einheit</th><th style="width:16%">Hinweise</th><th style="width:11%">Grund</th></tr>${body}</table>
+    <div class="bfoot">Für Vollständigkeit und Aktualität des Medikationsplans wird keine Gewähr übernommen. · Abschrift des Praxis-Ausdrucks, Code 1:1 übernommen – maßgeblich ist das Original der Praxis.</div></div></div>`}).join("");
+  setTimeout(fitBmp,0);
+  return `<div class="small" style="margin:4px 0 8px">Ausdruck der Praxis vom ${esc(P.ausgedruckt)} · Antippen für Vollbild (Handy quer halten)</div>${html}
+  <button class="btn" style="margin-top:6px" onclick="window.print()">Drucken / als PDF sichern</button>`;
+}
+function bmpFull(el){
+  const o=document.createElement("div");o.className="bfull";o.onclick=()=>o.remove();
+  const b=el.firstElementChild.cloneNode(true);b.style.transform="none";o.appendChild(b);document.body.appendChild(o);
+  const w=b.offsetWidth,h=b.offsetHeight,s=Math.min(innerHeight/w,innerWidth/h);
+  b.style.transform=`rotate(90deg) scale(${s})`;
+  const r=b.getBoundingClientRect();
+  b.style.transform=`translate(${(innerWidth-r.width)/2-r.left}px,${(innerHeight-r.height)/2-r.top}px) rotate(90deg) scale(${s})`;
+}
+function fitBmp(){document.querySelectorAll(".bwrap").forEach(w=>{const s=w.clientWidth/1123,b=w.firstElementChild;b.style.transform=`scale(${s})`;w.style.height=(b.offsetHeight*s)+"px"})}
+addEventListener("resize",fitBmp);
 
 function vQs(){
   return `<div class="card"><h2>Für den nächsten Arzttermin</h2>${D.qs.map(q=>`<div class="chk ${q.done?"done":""}"><input type="checkbox" ${q.done?"checked":""} onchange="qToggle(${q.id},this.checked)"><span class="t">${esc(q.text)}</span><button class="x" onclick="qDel(${q.id})">×</button></div>`).join("")||'<div class="empty">Keine Fragen</div>'}</div>
