@@ -98,16 +98,17 @@ const rest=(t,q="")=>api(`/rest/v1/${t}${q}`);
 
 /* ---------- Data ---------- */
 async function loadAll(){
-  const [labs,meds,log,qs,docs]=await Promise.all([
+  const [labs,meds,log,qs,docs,termine]=await Promise.all([
     rest("mama_labs","?select=*&order=sort,datum"),
     rest("mama_meds","?select=*&order=stand.desc,sort"),
     rest("mama_log","?select=*&order=datum.desc,id.desc"),
     rest("mama_questions","?select=*&order=done,created_at"),
-    rest("mama_docs","?select=*&order=datum.desc.nullslast,id.desc")]);
+    rest("mama_docs","?select=*&order=datum.desc.nullslast,id.desc"),
+    rest("mama_termine","?select=*&order=start")]);
   const ms=meds.length?meds[0].stand:null;
   let plan=null,codes=[];
   if(ms){[plan,codes]=await Promise.all([rest("mama_plan",`?stand=eq.${ms}`),rest("mama_plan_codes",`?stand=eq.${ms}&order=seite`)]);plan=plan[0]||null}
-  D={labs,meds:meds.filter(m=>m.stand===ms),medStand:ms,log,qs,docs,plan,codes};
+  D={labs,meds:meds.filter(m=>m.stand===ms),medStand:ms,log,qs,docs,plan,codes,termine};
 }
 function labSeries(){ // name -> sorted points
   const m={};D.labs.forEach(l=>{(m[l.name]=m[l.name]||{name:l.name,gruppe:l.gruppe,sort:l.sort,pts:[]}).pts.push(l)});
@@ -125,7 +126,7 @@ function status(l){
 
 /* ---------- Views ---------- */
 function shell(title,sub,body){
-  const tabs=[["home","🏠","Übersicht"],["labs","🩸","Blutwerte"],["meds","💊","Mediplan"],["qs","❓","Fragen"],["docs","📄","Dokumente"]];
+  const tabs=[["home","🏠","Übersicht"],["termine","📅","Termine"],["labs","🩸","Blutwerte"],["meds","💊","Mediplan"],["qs","❓","Fragen"],["docs","📄","Dokumente"]];
   $("#app").innerHTML=`<header><h1>${title}</h1><div class="sub">${sub||""}</div></header><main>${body}</main>
   <nav>${tabs.map(([k,i,l])=>`<button class="${tab===k?"on":""}" onclick="go('${k}')"><span>${i}</span>${l}</button>`).join("")}</nav>`;
 }
@@ -136,7 +137,9 @@ function vHome(){
   const bad=latest.filter(l=>["red","org"].includes(status(l))).sort((a,b)=>(status(a)==="red"?0:1)-(status(b)==="red"?0:1));
   const lastLab=latest.reduce((m,l)=>l.datum>m?l.datum:m,"");
   const open=D.qs.filter(q=>!q.done);
-  return `<div class="card"><h2>Auffällige Blutwerte</h2><div class="small">Labor vom ${fmtD(lastLab)}</div>
+  const next=D.termine.filter(t=>new Date(t.ende||t.start)>=new Date()).slice(0,3);
+  return `<div class="card"><h2>Nächste Termine</h2>${next.map(tRow).join("")||'<div class="empty">Keine Termine geplant</div>'}${next.length?`<button class="ghost" style="margin-top:8px" onclick="go('termine')">Alle Termine</button>`:""}</div>
+  <div class="card"><h2>Auffällige Blutwerte</h2><div class="small">Labor vom ${fmtD(lastLab)}</div>
     ${bad.map(l=>`<div class="row" onclick="openLab='${esc(l.name)}';tab='labs';render()"><span class="dot d-${status(l)}"></span><span class="n">${esc(l.name)}</span><span class="v">${num(l.wert)} <span class="small">${esc(l.einheit||"")}</span></span></div>`).join("")||'<div class="empty">Alles im Normbereich</div>'}</div>
   <div class="card"><h2>Mediplan</h2><div class="small">Stand ${fmtD(D.medStand)} · ${D.meds.length} Einträge</div>
     ${D.log.slice(0,4).map(e=>`<div class="row"><span class="n">${esc(e.text)}</span><span class="v small">${fmtD(e.datum)}</span></div>`).join("")}
@@ -189,6 +192,25 @@ function vMeds(){
     return seg+blk("Dauermedikation",dauer)+blk("Zu besonderen Zeiten",bes)+blk("Bedarfsmedikation",bed);
   }
   return seg+`<div class="card"><h2>Änderungsprotokoll</h2>${D.log.map(e=>`<div class="row"><span class="n">${esc(e.text)}<div class="small">${esc(e.art)}</div></span><span class="v small">${fmtD(e.datum)}</span></div>`).join("")||'<div class="empty">Noch nichts</div>'}</div>`;
+}
+
+/* ---------- Termine ---------- */
+function tWhen(t){
+  const d=new Date(t.start),tag=d.toLocaleDateString("de-DE",{weekday:"short",day:"2-digit",month:"2-digit",year:"numeric"});
+  return t.ganztag?tag:`${tag}, ${d.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})} Uhr`;
+}
+function tRow(t){
+  const days=Math.round((new Date(new Date(t.start).toDateString())-new Date(new Date().toDateString()))/864e5);
+  const rel=days===0?"heute":days===1?"morgen":days>1?`in ${days} Tagen`:"";
+  return `<div class="row"><span class="n"><b>${esc(t.titel)}</b><div class="small">${tWhen(t)}${t.ort?" · "+esc(t.ort):""}</div>${t.notiz?`<div class="small">${esc(t.notiz)}</div>`:""}</span>${rel?`<span class="pill ${days<=7?"p-org":"p-ac"}">${rel}</span>`:""}</div>`;
+}
+let showPast=false;
+function vTermine(){
+  const now=new Date(),fut=D.termine.filter(t=>new Date(t.ende||t.start)>=now),past=D.termine.filter(t=>new Date(t.ende||t.start)<now).reverse();
+  const last=D.termine.reduce((m,t)=>t.synced_at>m?t.synced_at:m,"");
+  return `<div class="card"><h2>Kommende Termine</h2>${fut.map(tRow).join("")||'<div class="empty">Keine Termine geplant</div>'}</div>
+  <div class="card"><h2 onclick="showPast=!showPast;render()">Vergangene Termine <span class="small">${past.length} ${showPast?"▲":"▼"}</span></h2>${showPast?past.map(tRow).join(""):""}</div>
+  <div class="small" style="text-align:center">Aus deinem Kalender${last?" · zuletzt abgeglichen "+new Date(last).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):""}</div>`;
 }
 
 /* ---------- Bundeseinheitlicher Medikationsplan (Arzt-Ansicht) ---------- */
@@ -274,8 +296,8 @@ async function login(){
 function logout(){saveSess(null);vLogin()}
 
 function render(){
-  const titles={home:["Mama","Gesundheits-Übersicht"],labs:["Blutwerte",""],meds:["Mediplan",`Stand ${fmtD(D.medStand)}`],qs:["Fragen","Für den nächsten Arzttermin"],docs:["Dokumente",""]};
-  const body={home:vHome,labs:vLabs,meds:vMeds,qs:vQs,docs:vDocs}[tab]();
+  const titles={home:["Mama","Gesundheits-Übersicht"],termine:["Termine","Arzttermine"],labs:["Blutwerte",""],meds:["Mediplan",`Stand ${fmtD(D.medStand)}`],qs:["Fragen","Für den nächsten Arzttermin"],docs:["Dokumente",""]};
+  const body={home:vHome,termine:vTermine,labs:vLabs,meds:vMeds,qs:vQs,docs:vDocs}[tab]();
   shell(titles[tab][0],titles[tab][1]+(tab==="home"?` · <a onclick="logout()">Abmelden</a>`:""),body);
 }
 async function refresh(){await loadAll();render()}
