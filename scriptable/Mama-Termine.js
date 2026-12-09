@@ -75,9 +75,8 @@ if (rows.length) {
     { Prefer: "resolution=merge-duplicates,return=minimal" })
 }
 // Termine im Zeitraum entfernen, die es im Kalender nicht mehr gibt
-let del = `/rest/v1/mama_termine?start=gte.${encodeURIComponent(von.toISOString())}&start=lte.${encodeURIComponent(bis.toISOString())}`
-if (rows.length) del += `&uid=not.in.(${rows.map(r => '"' + encodeURIComponent(r.uid.replace(/"/g, "")) + '"').join(",")})`
-await api(token, del, "DELETE", null, { Prefer: "return=minimal" })
+await api(token, "/rest/v1/rpc/mama_termine_cleanup", "POST",
+  { p_von: von.toISOString(), p_bis: bis.toISOString(), p_uids: rows.map(r => r.uid) })
 
 const msg = `${rows.length} Oma-Termine übertragen.`
 if (config.runsInApp) {
