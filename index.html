@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mama">
+<meta name="theme-color" content="#0f766e">
+<title>Mama</title>
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--tx:#14181f;--mu:#667085;--li:#e4e7ec;--ac:#0f766e;--acs:#ccfbf1;--red:#c0392b;--reds:#fdecea;--org:#b45309;--orgs:#fef3c7;--grn:#15803d;--grns:#dcfce7}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1116;--card:#171b22;--tx:#e8eaed;--mu:#98a2b3;--li:#2a303a;--ac:#2dd4bf;--acs:#123c38;--red:#f87171;--reds:#3b1717;--org:#fbbf24;--orgs:#3a2c0b;--grn:#4ade80;--grns:#11301d}}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(env(safe-area-inset-top) + 10px) 16px 8px}
+h1{font-size:22px;margin:0}.sub{color:var(--mu);font-size:13px}
+main{padding:0 16px calc(90px + env(safe-area-inset-bottom));max-width:720px;margin:0 auto}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--li);padding-bottom:env(safe-area-inset-bottom);z-index:9}
+nav button{flex:1;background:none;border:0;color:var(--mu);font-size:11px;padding:8px 0 6px;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button span{font-size:20px}nav button.on{color:var(--ac);font-weight:600}
+.card{background:var(--card);border-radius:14px;padding:14px;margin:10px 0;border:1px solid var(--li)}
+.card h2{font-size:16px;margin:0 0 8px}.card h3{font-size:14px;margin:12px 0 6px;color:var(--mu);text-transform:uppercase;letter-spacing:.04em}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--li)}.row:first-of-type{border-top:0}
+.row .n{flex:1;min-width:0}.row .v{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.small{font-size:12px;color:var(--mu)}
+.pill{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;font-weight:600}
+.p-red{background:var(--reds);color:var(--red)}.p-org{background:var(--orgs);color:var(--org)}.p-grn{background:var(--grns);color:var(--grn)}.p-ac{background:var(--acs);color:var(--ac)}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:6px;flex:none}
+.d-red{background:var(--red)}.d-org{background:var(--org)}.d-grn{background:var(--grn)}.d-gry{background:var(--li)}
+input,textarea,select{width:100%;font:inherit;padding:11px 12px;border-radius:10px;border:1px solid var(--li);background:var(--bg);color:var(--tx);margin:4px 0 10px}
+button.btn{font:inherit;font-weight:600;border:0;border-radius:10px;padding:11px 14px;background:var(--ac);color:#fff;width:100%}
+button.ghost{background:none;border:1px solid var(--li);color:var(--tx);border-radius:10px;padding:7px 10px;font:inherit;font-size:14px}
+.seg{display:flex;background:var(--li);border-radius:10px;padding:3px;margin:10px 0}
+.seg button{flex:1;border:0;background:none;padding:7px;border-radius:8px;font:inherit;font-size:14px;color:var(--tx)}.seg button.on{background:var(--card);font-weight:600}
+.tz{display:flex;align-items:center;gap:8px;font-weight:700;margin:6px 0 2px}
+.med{padding:8px 0;border-top:1px solid var(--li)}.med:first-of-type{border-top:0}.med b{font-weight:600}
+.chk{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--li)}.chk:first-of-type{border-top:0}
+.chk input{width:22px;height:22px;margin:1px 0 0;flex:none;accent-color:var(--ac)}.chk.done .t{text-decoration:line-through;color:var(--mu)}
+.chk .t{flex:1}.x{background:none;border:0;color:var(--mu);font-size:18px;padding:0 4px}
+svg text{fill:var(--mu);font-size:10px}
+.center{min-height:80vh;display:flex;flex-direction:column;justify-content:center}
+.err{color:var(--red);font-size:14px;min-height:20px}
+.empty{color:var(--mu);text-align:center;padding:20px 0}
+a{color:var(--ac)}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const SB_URL="https://reithvwizkydktydpwni.supabase.co";
+const SB_KEY="sb_publishable_BhaAQzt8wwHf2RZctuwhIA_MPz2nkvj";
+const BUCKET="mama-docs";
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtD=d=>d?new Date(d+"T00:00:00").toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit",year:"numeric"}):"";
+const num=v=>v==null?"":String(v).replace(".",",");
+let S=null, tab="home", D={labs:[],meds:[],log:[],qs:[],docs:[]}, medView="zeit", openLab=null;
+
+/* ---------- Auth ---------- */
+function loadSess(){try{S=JSON.parse(localStorage.getItem("mama_sess"))}catch(e){S=null}}
+function saveSess(s){S=s;try{s?localStorage.setItem("mama_sess",JSON.stringify(s)):localStorage.removeItem("mama_sess")}catch(e){}}
+async function authReq(grant,body){
+  const r=await fetch(`${SB_URL}/auth/v1/token?grant_type=${grant}`,{method:"POST",headers:{apikey:SB_KEY,"Content-Type":"application/json"},body:JSON.stringify(body)});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(j.error_description||j.msg||"Anmeldung fehlgeschlagen");
+  saveSess({at:j.access_token,rt:j.refresh_token,exp:Date.now()+(j.expires_in-60)*1000});
+}
+async function token(){
+  if(!S) throw new Error("nologin");
+  if(Date.now()>S.exp){ try{await authReq("refresh_token",{refresh_token:S.rt})}catch(e){saveSess(null);throw new Error("nologin")} }
+  return S.at;
+}
+async function api(path,opt={}){
+  const t=await token();
+  const r=await fetch(`${SB_URL}${path}`,{...opt,headers:{apikey:SB_KEY,Authorization:`Bearer ${t}`,"Content-Type":"application/json",...(opt.headers||{})}});
+  const txt=await r.text();
+  if(!r.ok) throw new Error(txt||r.status);
+  return txt?JSON.parse(txt):null;
+}
+const rest=(t,q="")=>api(`/rest/v1/${t}${q}`);
+
+/* ---------- Data ---------- */
+async function loadAll(){
+  const [labs,meds,log,qs,docs]=await Promise.all([
+    rest("mama_labs","?select=*&order=sort,datum"),
+    rest("mama_meds","?select=*&order=stand.desc,sort"),
+    rest("mama_log","?select=*&order=datum.desc,id.desc"),
+    rest("mama_questions","?select=*&order=done,created_at"),
+    rest("mama_docs","?select=*&order=datum.desc.nullslast,id.desc")]);
+  const ms=meds.length?meds[0].stand:null;
+  D={labs,meds:meds.filter(m=>m.stand===ms),medStand:ms,log,qs,docs};
+}
+function labSeries(){ // name -> sorted points
+  const m={};D.labs.forEach(l=>{(m[l.name]=m[l.name]||{name:l.name,gruppe:l.gruppe,sort:l.sort,pts:[]}).pts.push(l)});
+  Object.values(m).forEach(s=>s.pts.sort((a,b)=>a.datum<b.datum?-1:1));
+  return Object.values(m).sort((a,b)=>a.sort-b.sort);
+}
+function status(l){
+  if(l.wert==null) return "gry";
+  if(l.flag&&l.flag.length>=2) return "red";
+  if(l.flag) return "org";
+  if(l.ref_min!=null&&l.wert<l.ref_min) return "org";
+  if(l.ref_max!=null&&l.wert>l.ref_max) return "org";
+  return (l.ref_min!=null||l.ref_max!=null)?"grn":"gry";
+}
+
+/* ---------- Views ---------- */
+function shell(title,sub,body){
+  const tabs=[["home","🏠","Übersicht"],["labs","🩸","Blutwerte"],["meds","💊","Mediplan"],["qs","❓","Fragen"],["docs","📄","Dokumente"]];
+  $("#app").innerHTML=`<header><h1>${title}</h1><div class="sub">${sub||""}</div></header><main>${body}</main>
+  <nav>${tabs.map(([k,i,l])=>`<button class="${tab===k?"on":""}" onclick="go('${k}')"><span>${i}</span>${l}</button>`).join("")}</nav>`;
+}
+function go(t){tab=t;openLab=null;render();window.scrollTo(0,0)}
+
+function vHome(){
+  const ser=labSeries(), latest=ser.map(s=>s.pts[s.pts.length-1]);
+  const bad=latest.filter(l=>["red","org"].includes(status(l))).sort((a,b)=>(status(a)==="red"?0:1)-(status(b)==="red"?0:1));
+  const lastLab=latest.reduce((m,l)=>l.datum>m?l.datum:m,"");
+  const open=D.qs.filter(q=>!q.done);
+  return `<div class="card"><h2>Auffällige Blutwerte</h2><div class="small">Labor vom ${fmtD(lastLab)}</div>
+    ${bad.map(l=>`<div class="row" onclick="openLab='${esc(l.name)}';tab='labs';render()"><span class="dot d-${status(l)}"></span><span class="n">${esc(l.name)}</span><span class="v">${num(l.wert)} <span class="small">${esc(l.einheit||"")}</span></span></div>`).join("")||'<div class="empty">Alles im Normbereich</div>'}</div>
+  <div class="card"><h2>Mediplan</h2><div class="small">Stand ${fmtD(D.medStand)} · ${D.meds.length} Einträge</div>
+    ${D.log.slice(0,4).map(e=>`<div class="row"><span class="n">${esc(e.text)}</span><span class="v small">${fmtD(e.datum)}</span></div>`).join("")}
+    <button class="ghost" style="margin-top:8px" onclick="go('meds')">Zum Mediplan</button></div>
+  <div class="card"><h2>Offene Fragen <span class="pill p-ac">${open.length}</span></h2>
+    ${open.slice(0,3).map(q=>`<div class="row"><span class="n">${esc(q.text)}</span></div>`).join("")}
+    <button class="ghost" style="margin-top:8px" onclick="go('qs')">Alle Fragen</button></div>`;
+}
+
+function chart(pts){
+  const vals=pts.filter(p=>p.wert!=null); if(vals.length<2) return `<div class="small">Verlauf erscheint ab dem zweiten Befund.</div>`;
+  const W=320,H=150,pl=34,pr=10,pt=10,pb=24;
+  const l0=vals[0];let lo=Math.min(...vals.map(p=>p.wert)),hi=Math.max(...vals.map(p=>p.wert));
+  if(l0.ref_min!=null)lo=Math.min(lo,l0.ref_min);if(l0.ref_max!=null)hi=Math.max(hi,l0.ref_max);
+  const pad=(hi-lo)*.15||1;lo-=pad;hi+=pad;
+  const t=vals.map(p=>new Date(p.datum).getTime()),t0=Math.min(...t),t1=Math.max(...t);
+  const X=v=>pl+(W-pl-pr)*((v-t0)/((t1-t0)||1)),Y=v=>pt+(H-pt-pb)*(1-(v-lo)/(hi-lo));
+  const band=(l0.ref_min!=null||l0.ref_max!=null)?`<rect x="${pl}" width="${W-pl-pr}" y="${Y(l0.ref_max??hi)}" height="${Y(l0.ref_min??lo)-Y(l0.ref_max??hi)}" fill="var(--grns)"/>`:"";
+  const path=vals.map((p,i)=>`${i?"L":"M"}${X(t[i])},${Y(p.wert)}`).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%">${band}
+   <text x="2" y="${Y(hi-pad)+4}">${num(+(hi-pad).toFixed(2))}</text><text x="2" y="${Y(lo+pad)+4}">${num(+(lo+pad).toFixed(2))}</text>
+   <path d="${path}" fill="none" stroke="var(--ac)" stroke-width="2"/>
+   ${vals.map((p,i)=>`<circle cx="${X(t[i])}" cy="${Y(p.wert)}" r="4" fill="var(--ac)"/><text x="${X(t[i])}" y="${H-6}" text-anchor="${i===0?"start":i===vals.length-1?"end":"middle"}">${fmtD(p.datum).slice(0,6)}${p.datum.slice(2,4)}</text>`).join("")}</svg>`;
+}
+function vLabs(){
+  const ser=labSeries(),groups={};ser.forEach(s=>(groups[s.gruppe]=groups[s.gruppe]||[]).push(s));
+  const dates=[...new Set(D.labs.map(l=>l.datum))].sort().reverse();
+  return `<div class="small" style="margin-top:6px">Befunde: ${dates.map(fmtD).join(", ")} · Tippen für Verlauf</div>`+
+  Object.entries(groups).map(([g,list])=>`<div class="card"><h2>${esc(g)}</h2>${list.map(s=>{const l=s.pts[s.pts.length-1],st=status(l),op=openLab===s.name;
+    return `<div class="row" onclick="openLab=${op?"null":`'${esc(s.name)}'`};render()"><span class="dot d-${st}"></span><span class="n">${esc(s.name)}<div class="small">Norm ${esc(l.ref_text||"–")}</div></span><span class="v">${l.wert!=null?num(l.wert):esc(l.wert_text||"")} <span class="small">${esc(l.einheit||"")}</span></span></div>
+    ${op?`<div style="padding:4px 0 10px">${chart(s.pts)}${s.pts.slice().reverse().map(p=>`<div class="small">${fmtD(p.datum)}: ${p.wert!=null?num(p.wert):esc(p.wert_text||"")} ${esc(p.einheit||"")}</div>`).join("")}</div>`:""}`}).join("")}</div>`).join("")+
+  `<div class="small" style="text-align:center">Neue Befunde: Foto an Claude schicken.</div>`;
+}
+
+function vMeds(){
+  const seg=`<div class="seg"><button class="${medView==="zeit"?"on":""}" onclick="medView='zeit';render()">Tageszeit</button><button class="${medView==="liste"?"on":""}" onclick="medView='liste';render()">Liste</button><button class="${medView==="log"?"on":""}" onclick="medView='log';render()">Änderungen</button></div>`;
+  const dauer=D.meds.filter(m=>m.abschnitt==="dauer"),bes=D.meds.filter(m=>m.abschnitt==="besonders"),bed=D.meds.filter(m=>m.abschnitt==="bedarf");
+  const nm=m=>`<b>${esc(m.wirkstoff||m.handelsname)}</b> ${esc(m.staerke||"")}`;
+  if(medView==="zeit"){
+    const slots=[["mo","🌅 Morgens"],["mi","☀️ Mittags"],["ab","🌆 Abends"],["na","🌙 Zur Nacht"]];
+    return seg+`<div class="card">${slots.map(([k,l])=>{const list=dauer.filter(m=>m[k]&&m[k]!=="0");
+      return `<div class="tz">${l} <span class="pill p-ac">${list.length}</span></div>${list.map(m=>`<div class="med">${m[k]!=="1"?esc(m[k])+" × ":""}${nm(m)}<div class="small">${esc([m.grund,m.hinweis].filter(Boolean).join(" · "))}</div></div>`).join("")}`}).join("")}
+      ${dauer.filter(m=>!["mo","mi","ab","na"].some(k=>m[k]&&m[k]!=="0")).map(m=>`<div class="tz">🔁 Sonstiges</div><div class="med">${nm(m)}<div class="small">${esc(m.hinweis||"")}</div></div>`).join("")}</div>
+      <div class="card"><h2>Zu besonderen Zeiten</h2>${bes.map(m=>`<div class="med">${nm(m)}<div class="small">${esc([m.hinweis,[m.mo,m.mi,m.ab,m.na].every(x=>x)?[m.mo,m.mi,m.ab,m.na].join("-"):"",m.grund].filter(Boolean).join(" · "))}</div></div>`).join("")}</div>
+      <div class="card"><h2>Bei Bedarf</h2>${bed.map(m=>`<div class="med">${nm(m)}<div class="small">${esc([m.hinweis,[m.mo,m.mi,m.ab,m.na].every(x=>x)?"bis "+[m.mo,m.mi,m.ab,m.na].join("-")+" "+(m.einheit||""):"",m.grund].filter(Boolean).join(" · "))}</div></div>`).join("")}</div>`;
+  }
+  if(medView==="liste"){
+    const blk=(t,l)=>`<div class="card"><h2>${t}</h2>${l.map(m=>`<div class="med">${nm(m)} · ${esc(m.form||"")}<div class="small">${esc(m.handelsname)}</div><div class="small">${[m.mo,m.mi,m.ab,m.na].every(x=>x)?[m.mo,m.mi,m.ab,m.na].join(" - ")+(m.einheit?" "+esc(m.einheit):""):""} ${esc([m.hinweis,m.grund].filter(Boolean).join(" · "))}</div></div>`).join("")}</div>`;
+    return seg+blk("Dauermedikation",dauer)+blk("Zu besonderen Zeiten",bes)+blk("Bedarfsmedikation",bed);
+  }
+  return seg+`<div class="card"><h2>Änderungsprotokoll</h2>${D.log.map(e=>`<div class="row"><span class="n">${esc(e.text)}<div class="small">${esc(e.art)}</div></span><span class="v small">${fmtD(e.datum)}</span></div>`).join("")||'<div class="empty">Noch nichts</div>'}</div>`;
+}
+
+function vQs(){
+  return `<div class="card"><h2>Für den nächsten Arzttermin</h2>${D.qs.map(q=>`<div class="chk ${q.done?"done":""}"><input type="checkbox" ${q.done?"checked":""} onchange="qToggle(${q.id},this.checked)"><span class="t">${esc(q.text)}</span><button class="x" onclick="qDel(${q.id})">×</button></div>`).join("")||'<div class="empty">Keine Fragen</div>'}</div>
+  <div class="card"><textarea id="qnew" rows="2" placeholder="Neue Frage …"></textarea><button class="btn" onclick="qAdd()">Hinzufügen</button></div>`;
+}
+async function qAdd(){const t=$("#qnew").value.trim();if(!t)return;await api("/rest/v1/mama_questions",{method:"POST",body:JSON.stringify({text:t})});await refresh()}
+async function qToggle(id,v){await api(`/rest/v1/mama_questions?id=eq.${id}`,{method:"PATCH",body:JSON.stringify({done:v})});await refresh()}
+async function qDel(id){if(!confirm("Frage löschen?"))return;await api(`/rest/v1/mama_questions?id=eq.${id}`,{method:"DELETE"});await refresh()}
+
+function vDocs(){
+  return `<div class="card"><h2>Dokumente</h2>${D.docs.map(d=>`<div class="row"><span class="n" onclick="docOpen(${d.id})"><a>${esc(d.titel)}</a><div class="small">${fmtD(d.datum)}</div></span><button class="x" onclick="docDel(${d.id})">×</button></div>`).join("")||'<div class="empty">Noch keine Dokumente</div>'}</div>
+  <div class="card"><h2>Hochladen</h2><input id="dtitel" placeholder="Titel, z. B. Laborbefund"><input id="ddatum" type="date"><input id="dfile" type="file" accept="application/pdf,image/*"><div class="err" id="derr"></div><button class="btn" onclick="docUp(this)">Hochladen</button></div>`;
+}
+async function docUp(b){
+  const f=$("#dfile").files[0],ti=$("#dtitel").value.trim();if(!f||!ti){$("#derr").textContent="Titel und Datei wählen";return}
+  b.disabled=true;b.textContent="Lädt …";
+  try{const path=`${Date.now()}_${f.name.replace(/[^\w.\-]/g,"_")}`,t=await token();
+    const r=await fetch(`${SB_URL}/storage/v1/object/${BUCKET}/${path}`,{method:"POST",headers:{apikey:SB_KEY,Authorization:`Bearer ${t}`,"Content-Type":f.type||"application/octet-stream"},body:f});
+    if(!r.ok) throw new Error(await r.text());
+    await api("/rest/v1/mama_docs",{method:"POST",body:JSON.stringify({titel:ti,datum:$("#ddatum").value||null,path})});await refresh();
+  }catch(e){$("#derr").textContent="Fehler: "+e.message;b.disabled=false;b.textContent="Hochladen"}
+}
+async function docOpen(id){
+  const d=D.docs.find(x=>x.id===id),w=window.open("","_blank");
+  const j=await api(`/storage/v1/object/sign/${BUCKET}/${d.path}`,{method:"POST",body:JSON.stringify({expiresIn:300})});
+  const u=`${SB_URL}/storage/v1${j.signedURL||j.signedUrl}`; if(w) w.location=u; else location.href=u;
+}
+async function docDel(id){
+  if(!confirm("Dokument löschen?"))return;const d=D.docs.find(x=>x.id===id);
+  await api(`/storage/v1/object/${BUCKET}`,{method:"DELETE",body:JSON.stringify({prefixes:[d.path]})});
+  await api(`/rest/v1/mama_docs?id=eq.${id}`,{method:"DELETE"});await refresh();
+}
+
+function vLogin(msg=""){
+  $("#app").innerHTML=`<main class="center"><div class="card"><h2>🔒 Mama</h2><div class="small" style="margin-bottom:10px">Anmelden mit deinem Schichtplaner-Login</div>
+   <input id="em" type="email" autocomplete="username" placeholder="E-Mail"><input id="pw" type="password" autocomplete="current-password" placeholder="Passwort">
+   <div class="err" id="lerr">${esc(msg)}</div><button class="btn" id="lb" onclick="login()">Anmelden</button></div></main>`;
+}
+async function login(){
+  const b=$("#lb");b.disabled=true;
+  try{await authReq("password",{email:$("#em").value.trim(),password:$("#pw").value});await start()}
+  catch(e){$("#lerr").textContent=e.message;b.disabled=false}
+}
+function logout(){saveSess(null);vLogin()}
+
+function render(){
+  const titles={home:["Mama","Gesundheits-Übersicht"],labs:["Blutwerte",""],meds:["Mediplan",`Stand ${fmtD(D.medStand)}`],qs:["Fragen","Für den nächsten Arzttermin"],docs:["Dokumente",""]};
+  const body={home:vHome,labs:vLabs,meds:vMeds,qs:vQs,docs:vDocs}[tab]();
+  shell(titles[tab][0],titles[tab][1]+(tab==="home"?` · <a onclick="logout()">Abmelden</a>`:""),body);
+}
+async function refresh(){await loadAll();render()}
+async function start(){
+  try{
+    const ok=await api("/rest/v1/rpc/mama_claim",{method:"POST",body:"{}"});
+    if(!ok){saveSess(null);return vLogin("Dieser Login hat keinen Zugriff.")}
+    await refresh();
+  }catch(e){ if(e.message==="nologin") vLogin(); else $("#app").innerHTML=`<main class="center"><div class="card err">Fehler: ${esc(e.message)}</div></main>`}
+}
+loadSess(); S?start():vLogin();
+</script>
+</body>
+</html>
