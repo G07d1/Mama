@@ -4,8 +4,8 @@ const SB_URL = "https://reithvwizkydktydpwni.supabase.co"
 const SB_KEY = "sb_publishable_BhaAQzt8wwHf2RZctuwhIA_MPz2nkvj"
 const K_MAIL = "schichtplaner_email", K_PW = "schichtplaner_pw"   // gleicher Login wie Schichtkalender
 const MONATE_ZURUECK = 12, MONATE_VOR = 12
-const FILTER = /^\s*Oma\b/i              // nur Termine, deren Titel mit "Oma" beginnt (aus allen Kalendern)
-const PREFIX = /^\s*Oma\s*[:\-–]?\s*/i   // "Oma Kardiologe" → "Kardiologe"
+const FILTER = /\(\s*Oma\s*\)/i          // nur Termine mit "(Oma)" im Titel (aus allen Kalendern)
+const PREFIX = /\s*\(\s*Oma\s*\)\s*/gi  // "Kardiologe (Oma)" → "Kardiologe"
 
 // ---------- Login ----------
 async function login() {
@@ -53,7 +53,7 @@ const events = (await CalendarEvent.between(von, bis)).filter(e => FILTER.test(e
 
 const rows = events.map(e => ({
   uid: e.identifier + "_" + e.startDate.toISOString(),
-  titel: (e.title || "Termin").replace(PREFIX, "") || "Termin",
+  titel: (e.title || "Termin").replace(PREFIX, " ").trim() || "Termin",
   start: e.startDate.toISOString(),
   ende: e.endDate ? e.endDate.toISOString() : null,
   ganztag: !!e.isAllDay,
