@@ -183,8 +183,12 @@ function infoBox(key){
   return `<div class="info" onclick="event.stopPropagation()">${esc(x.kurz)}${(x.links||[]).map(l=>`<a class="dc" href="${esc(encodeURI(l.u))}" onclick="return openExt(this.href)">📖 ${esc(l.t)} im DocCheck Flexikon</a>`).join("")}</div>`;
 }
 function openExt(u){
-  // Homescreen-App (standalone): normale Navigation öffnet iOS im eigenen Browserfenster mit „Fertig“-Knopf
+  // Homescreen-App (standalone): normale Navigation öffnet iOS im eigenen Browserfenster
   if(navigator.standalone){location.href=u;return false}
+  // iPhone/iPad, z. B. aus Scriptable heraus: Link in der echten Safari-App öffnen, Dashboard bleibt offen
+  if(/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1)){
+    location.href="x-safari-"+u;return false;
+  }
   const w=window.open(u,"_blank");if(w){try{w.opener=null}catch(e){}}else location.href=u;return false;
 }
 function tm(id){openMed=openMed===id?null:id;render()}
