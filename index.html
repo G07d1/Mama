@@ -180,7 +180,12 @@ function chart(pts){
 }
 function infoBox(key){
   const x=D.info&&D.info[key];if(!x) return "";
-  return `<div class="info" onclick="event.stopPropagation()">${esc(x.kurz)}${(x.links||[]).map(l=>`<a class="dc" href="${esc(l.u)}" target="_blank" rel="noopener">📖 ${esc(l.t)} im DocCheck Flexikon</a>`).join("")}</div>`;
+  return `<div class="info" onclick="event.stopPropagation()">${esc(x.kurz)}${(x.links||[]).map(l=>`<a class="dc" href="${esc(encodeURI(l.u))}" onclick="return openExt(this.href)">📖 ${esc(l.t)} im DocCheck Flexikon</a>`).join("")}</div>`;
+}
+function openExt(u){
+  // Homescreen-App (standalone): normale Navigation öffnet iOS im eigenen Browserfenster mit „Fertig“-Knopf
+  if(navigator.standalone){location.href=u;return false}
+  const w=window.open(u,"_blank","noopener");if(!w)location.href=u;return false;
 }
 function tm(id){openMed=openMed===id?null:id;render()}
 function mi(m){return openMed===m.id?infoBox(m.wirkstoff||m.handelsname):""}
