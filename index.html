@@ -145,11 +145,12 @@ function vHome(){
   const ser=labSeries(), latest=ser.map(s=>s.pts[s.pts.length-1]);
   const bad=latest.filter(l=>["red","org"].includes(status(l))).sort((a,b)=>(status(a)==="red"?0:1)-(status(b)==="red"?0:1));
   const lastLab=latest.reduce((m,l)=>l.datum>m?l.datum:m,"");
+  const badNow=bad.filter(l=>l.datum===lastLab);
   const open=D.qs.filter(q=>!q.done);
   const next=D.termine.filter(t=>new Date(t.ende||t.start)>=new Date()).slice(0,3);
   return `<div class="card"><h2>Nächste Termine</h2>${next.map(tRow).join("")||'<div class="empty">Keine Termine geplant</div>'}${next.length?`<button class="ghost" style="margin-top:8px" onclick="go('termine')">Alle Termine</button>`:""}</div>
   <div class="card"><h2>Auffällige Blutwerte</h2><div class="small">Labor vom ${fmtD(lastLab)}</div>
-    ${bad.map(l=>`<div class="row" onclick="openLab='${esc(l.name)}';tab='labs';render()"><span class="dot d-${status(l)}"></span><span class="n">${esc(l.name)}</span><span class="v">${num(l.wert)} <span class="small">${esc(l.einheit||"")}</span></span></div>`).join("")||'<div class="empty">Alles im Normbereich</div>'}</div>
+    ${badNow.map(l=>`<div class="row" onclick="openLab='${esc(l.name)}';tab='labs';render()"><span class="dot d-${status(l)}"></span><span class="n">${esc(l.name)}</span><span class="v">${num(l.wert)} <span class="small">${esc(l.einheit||"")}</span></span></div>`).join("")||'<div class="empty">Alles im Normbereich</div>'}</div>
   <div class="card"><h2>Mediplan</h2><div class="small">Stand ${fmtD(D.medStand)} · ${D.meds.length} Einträge</div>
     ${D.log.slice(0,4).map(e=>`<div class="row"><span class="n">${esc(e.text)}</span><span class="v small">${fmtD(e.datum)}</span></div>`).join("")}
     <button class="ghost" style="margin-top:8px" onclick="go('meds')">Zum Mediplan</button></div>
@@ -161,7 +162,7 @@ function vHome(){
 function chart(pts){
   const vals=pts.filter(p=>p.wert!=null); if(vals.length<2) return `<div class="small">Verlauf erscheint ab dem zweiten Befund.</div>`;
   const W=320,H=150,pl=34,pr=10,pt=10,pb=24;
-  const l0=vals[0];let lo=Math.min(...vals.map(p=>p.wert)),hi=Math.max(...vals.map(p=>p.wert));
+  const l0=vals[vals.length-1];let lo=Math.min(...vals.map(p=>p.wert)),hi=Math.max(...vals.map(p=>p.wert));
   if(l0.ref_min!=null)lo=Math.min(lo,l0.ref_min);if(l0.ref_max!=null)hi=Math.max(hi,l0.ref_max);
   const pad=(hi-lo)*.15||1;lo-=pad;hi+=pad;
   const t=vals.map(p=>new Date(p.datum).getTime()),t0=Math.min(...t),t1=Math.max(...t);
@@ -171,7 +172,9 @@ function chart(pts){
   return `<svg viewBox="0 0 ${W} ${H}" width="100%">${band}
    <text x="2" y="${Y(hi-pad)+4}">${num(+(hi-pad).toFixed(2))}</text><text x="2" y="${Y(lo+pad)+4}">${num(+(lo+pad).toFixed(2))}</text>
    <path d="${path}" fill="none" stroke="var(--ac)" stroke-width="2"/>
-   ${vals.map((p,i)=>`<circle cx="${X(t[i])}" cy="${Y(p.wert)}" r="4" fill="var(--ac)"/><text x="${X(t[i])}" y="${H-6}" text-anchor="${i===0?"start":i===vals.length-1?"end":"middle"}">${fmtD(p.datum).slice(0,6)}${p.datum.slice(2,4)}</text>`).join("")}</svg>`;
+   ${vals.map((p,i)=>{const st=status(p),c=st==="red"?"var(--red)":st==="org"?"var(--org)":"var(--ac)";
+     const lab=(i===0||i===vals.length-1)?`<text x="${X(t[i])}" y="${H-6}" text-anchor="${i===0?"start":"end"}">${fmtD(p.datum).slice(0,6)}${p.datum.slice(2,4)}</text>`:"";
+     return `<circle cx="${X(t[i])}" cy="${Y(p.wert)}" r="${vals.length>6?3:4}" fill="${c}"/>${lab}`}).join("")}</svg>`;
 }
 function infoBox(key){
   const x=D.info&&D.info[key];if(!x) return "";
@@ -182,10 +185,10 @@ function mi(m){return openMed===m.id?infoBox(m.wirkstoff||m.handelsname):""}
 function vLabs(){
   const ser=labSeries(),groups={};ser.forEach(s=>(groups[s.gruppe]=groups[s.gruppe]||[]).push(s));
   const dates=[...new Set(D.labs.map(l=>l.datum))].sort().reverse();
-  return `<div class="small" style="margin-top:6px">Befunde: ${dates.map(fmtD).join(", ")} · Tippen für Erklärung & Verlauf</div>`+
+  return `<div class="small" style="margin-top:6px">${dates.length} Befunde, ${fmtD(dates[dates.length-1])} bis ${fmtD(dates[0])} · Tippen für Erklärung & Verlauf</div>`+
   Object.entries(groups).map(([g,list])=>`<div class="card"><h2>${esc(g)}</h2>${list.map(s=>{const l=s.pts[s.pts.length-1],st=status(l),op=openLab===s.name;
-    return `<div class="row" onclick="openLab=${op?"null":`'${esc(s.name)}'`};render()"><span class="dot d-${st}"></span><span class="n">${esc(s.name)}<div class="small">Norm ${esc(l.ref_text||"–")}</div></span><span class="v">${l.wert!=null?num(l.wert):esc(l.wert_text||"")} <span class="small">${esc(l.einheit||"")}</span></span></div>
-    ${op?`<div style="padding:4px 0 10px">${infoBox(s.name)}${chart(s.pts)}${s.pts.slice().reverse().map(p=>`<div class="small">${fmtD(p.datum)}: ${p.wert!=null?num(p.wert):esc(p.wert_text||"")} ${esc(p.einheit||"")}</div>`).join("")}</div>`:""}`}).join("")}</div>`).join("")+
+    return `<div class="row" onclick="openLab=${op?"null":`'${esc(s.name)}'`};render()"><span class="dot d-${st}"></span><span class="n">${esc(s.name)}<div class="small">Norm ${esc(l.ref_text||"–")}${l.datum!==dates[0]?` · vom ${fmtD(l.datum)}`:""}${s.pts.length>1?` · ${s.pts.length} Werte`:""}</div></span><span class="v">${l.wert!=null?num(l.wert):esc(l.wert_text||"")} <span class="small">${esc(l.einheit||"")}</span></span></div>
+    ${op?`<div style="padding:4px 0 10px">${infoBox(s.name)}${chart(s.pts)}${s.pts.slice().reverse().map(p=>`<div class="small" style="display:flex;align-items:center"><span class="dot d-${status(p)}" style="width:7px;height:7px"></span>${fmtD(p.datum)}: ${p.wert!=null?num(p.wert):esc(p.wert_text||"")} ${esc(p.einheit||"")}</div>`).join("")}</div>`:""}`}).join("")}</div>`).join("")+
   `<div class="small" style="text-align:center">Neue Befunde: Foto an Claude schicken.</div>`;
 }
 
