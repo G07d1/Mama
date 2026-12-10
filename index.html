@@ -185,7 +185,7 @@ function infoBox(key){
 function openExt(u){
   // Homescreen-App (standalone): normale Navigation öffnet iOS im eigenen Browserfenster mit „Fertig“-Knopf
   if(navigator.standalone){location.href=u;return false}
-  const w=window.open(u,"_blank","noopener");if(!w)location.href=u;return false;
+  const w=window.open(u,"_blank");if(w){try{w.opener=null}catch(e){}}else location.href=u;return false;
 }
 function tm(id){openMed=openMed===id?null:id;render()}
 function mi(m){return openMed===m.id?infoBox(m.wirkstoff||m.handelsname):""}
