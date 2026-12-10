@@ -79,7 +79,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtD=d=>d?new Date(d+"T00:00:00").toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit",year:"numeric"}):"";
 const num=v=>v==null?"":String(v).replace(".",",");
-let S=null, tab="home", D={labs:[],meds:[],log:[],qs:[],docs:[]}, medView="zeit", openLab=null, openMed=null;
+let S=null, tab="home", D={labs:[],meds:[],log:[],qs:[],docs:[]}, medView="zeit", openLab=null, openMed=null, openDiag=null;
 
 /* ---------- Auth ---------- */
 function loadSess(){try{S=JSON.parse(localStorage.getItem("mama_sess"))}catch(e){S=null}}
@@ -113,11 +113,12 @@ async function loadAll(){
     rest("mama_questions","?select=*&order=done,created_at"),
     rest("mama_docs","?select=*&order=datum.desc.nullslast,id.desc"),
     rest("mama_termine","?select=*&order=start")]);
+  let diag=[];try{diag=await rest("mama_diagnosen","?select=*&order=sort,id")}catch(e){}
   let info={};try{(await rest("mama_info","?select=*")).forEach(x=>info[x.begriff]=x)}catch(e){}
   const ms=meds.length?meds[0].stand:null;
   let plan=null,codes=[];
   if(ms){[plan,codes]=await Promise.all([rest("mama_plan",`?stand=eq.${ms}`),rest("mama_plan_codes",`?stand=eq.${ms}&order=seite`)]);plan=plan[0]||null}
-  D={labs,meds:meds.filter(m=>m.stand===ms),medStand:ms,log,qs,docs,plan,codes,termine,info};
+  D={labs,meds:meds.filter(m=>m.stand===ms),medStand:ms,log,qs,docs,plan,codes,termine,info,diag};
 }
 function labSeries(){ // name -> sorted points
   const m={};D.labs.forEach(l=>{(m[l.name]=m[l.name]||{name:l.name,gruppe:l.gruppe,sort:l.sort,pts:[]}).pts.push(l)});
@@ -154,6 +155,7 @@ function vHome(){
   <div class="card"><h2>Mediplan</h2><div class="small">Stand ${fmtD(D.medStand)} · ${D.meds.length} Einträge</div>
     ${D.log.slice(0,4).map(e=>`<div class="row"><span class="n">${esc(e.text)}</span><span class="v small">${fmtD(e.datum)}</span></div>`).join("")}
     <button class="ghost" style="margin-top:8px" onclick="go('meds')">Zum Mediplan</button></div>
+  <div class="card" onclick="go('diag')"><h2>Diagnosen <span class="pill p-ac">${(D.diag||[]).length}</span></h2><div class="small">${[...new Set((D.diag||[]).map(d=>d.gruppe))].join(" · ")}</div><button class="ghost" style="margin-top:8px">Alle Diagnosen</button></div>
   <div class="card"><h2>Offene Fragen <span class="pill p-ac">${open.length}</span></h2>
     ${open.slice(0,3).map(q=>`<div class="row"><span class="n">${esc(q.text)}</span></div>`).join("")}
     <button class="ghost" style="margin-top:8px" onclick="go('qs')">Alle Fragen</button></div>`;
@@ -269,6 +271,13 @@ function bmpFull(el){
 function fitBmp(){document.querySelectorAll(".bwrap").forEach(w=>{const s=w.clientWidth/1123,b=w.firstElementChild;b.style.transform=`scale(${s})`;w.style.height=(b.offsetHeight*s)+"px"})}
 addEventListener("resize",fitBmp);
 
+function vDiag(){
+  const g={};(D.diag||[]).forEach(d=>(g[d.gruppe]=g[d.gruppe]||[]).push(d));
+  const q=[...new Set((D.diag||[]).map(d=>d.quelle).filter(Boolean))];
+  return `<div class="small" style="margin-top:6px">${(D.diag||[]).length} Diagnosen · Quelle: ${esc(q.join(", "))} · Tippen für Erklärung</div>`+
+  Object.entries(g).map(([k,l])=>`<div class="card"><h2>${esc(k)}</h2>${l.map(d=>`<div class="med" onclick="openDiag=openDiag===${d.id}?null:${d.id};render()">${esc(d.text)} <span class="ii">ⓘ</span>${openDiag===d.id?infoBox(d.text):""}</div>`).join("")}</div>`).join("");
+}
+
 function vQs(){
   return `<div class="card"><h2>Für den nächsten Arzttermin</h2>${D.qs.map(q=>`<div class="chk ${q.done?"done":""}"><input type="checkbox" ${q.done?"checked":""} onchange="qToggle(${q.id},this.checked)"><span class="t">${esc(q.text)}</span><button class="x" onclick="qDel(${q.id})">×</button></div>`).join("")||'<div class="empty">Keine Fragen</div>'}</div>
   <div class="card"><textarea id="qnew" rows="2" placeholder="Neue Frage …"></textarea><button class="btn" onclick="qAdd()">Hinzufügen</button></div>`;
@@ -314,8 +323,8 @@ async function login(){
 function logout(){saveSess(null);vLogin()}
 
 function render(){
-  const titles={home:["Mama","Gesundheits-Übersicht"],termine:["Termine","Arzttermine"],labs:["Blutwerte",""],meds:["Mediplan",`Stand ${fmtD(D.medStand)}`],qs:["Fragen","Für den nächsten Arzttermin"],docs:["Dokumente",""]};
-  const body={home:vHome,termine:vTermine,labs:vLabs,meds:vMeds,qs:vQs,docs:vDocs}[tab]();
+  const titles={home:["Mama","Gesundheits-Übersicht"],termine:["Termine","Arzttermine"],diag:["Diagnosen","Dauerdiagnosen"],labs:["Blutwerte",""],meds:["Mediplan",`Stand ${fmtD(D.medStand)}`],qs:["Fragen","Für den nächsten Arzttermin"],docs:["Dokumente",""]};
+  const body={home:vHome,diag:vDiag,termine:vTermine,labs:vLabs,meds:vMeds,qs:vQs,docs:vDocs}[tab]();
   shell(titles[tab][0],titles[tab][1]+(tab==="home"?` · <a onclick="cycleTheme()">${{auto:"🌗 Auto",light:"☀️ Hell",dark:"🌙 Dunkel"}[THEME]}</a> · <a onclick="logout()">Abmelden</a>`:""),body);
 }
 async function refresh(){await loadAll();render()}
