@@ -43,6 +43,9 @@ svg text{fill:var(--mu);font-size:10px}
 .err{color:var(--red);font-size:14px;min-height:20px}
 .empty{color:var(--mu);text-align:center;padding:20px 0}
 a{color:var(--ac)}
+.info{background:var(--acs);border-radius:10px;padding:10px 12px;margin:8px 0;font-size:14px;line-height:1.45}
+.info .dc{display:block;margin-top:6px;font-weight:600;text-decoration:none}
+.ii{color:var(--mu);font-size:13px;font-weight:400}.med{cursor:pointer}
 .seg button{font-size:13px;padding:7px 2px}
 .bwrap{overflow:hidden;margin:0 0 10px;border-radius:6px;border:1px solid var(--li)}
 .bmp{width:1123px;min-height:794px;background:#fff;color:#000;padding:34px 38px;transform-origin:0 0;position:relative;font-family:Arial,Helvetica,sans-serif;font-size:12.5px}
@@ -76,7 +79,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtD=d=>d?new Date(d+"T00:00:00").toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit",year:"numeric"}):"";
 const num=v=>v==null?"":String(v).replace(".",",");
-let S=null, tab="home", D={labs:[],meds:[],log:[],qs:[],docs:[]}, medView="zeit", openLab=null;
+let S=null, tab="home", D={labs:[],meds:[],log:[],qs:[],docs:[]}, medView="zeit", openLab=null, openMed=null;
 
 /* ---------- Auth ---------- */
 function loadSess(){try{S=JSON.parse(localStorage.getItem("mama_sess"))}catch(e){S=null}}
@@ -110,10 +113,11 @@ async function loadAll(){
     rest("mama_questions","?select=*&order=done,created_at"),
     rest("mama_docs","?select=*&order=datum.desc.nullslast,id.desc"),
     rest("mama_termine","?select=*&order=start")]);
+  let info={};try{(await rest("mama_info","?select=*")).forEach(x=>info[x.begriff]=x)}catch(e){}
   const ms=meds.length?meds[0].stand:null;
   let plan=null,codes=[];
   if(ms){[plan,codes]=await Promise.all([rest("mama_plan",`?stand=eq.${ms}`),rest("mama_plan_codes",`?stand=eq.${ms}&order=seite`)]);plan=plan[0]||null}
-  D={labs,meds:meds.filter(m=>m.stand===ms),medStand:ms,log,qs,docs,plan,codes,termine};
+  D={labs,meds:meds.filter(m=>m.stand===ms),medStand:ms,log,qs,docs,plan,codes,termine,info};
 }
 function labSeries(){ // name -> sorted points
   const m={};D.labs.forEach(l=>{(m[l.name]=m[l.name]||{name:l.name,gruppe:l.gruppe,sort:l.sort,pts:[]}).pts.push(l)});
@@ -169,31 +173,37 @@ function chart(pts){
    <path d="${path}" fill="none" stroke="var(--ac)" stroke-width="2"/>
    ${vals.map((p,i)=>`<circle cx="${X(t[i])}" cy="${Y(p.wert)}" r="4" fill="var(--ac)"/><text x="${X(t[i])}" y="${H-6}" text-anchor="${i===0?"start":i===vals.length-1?"end":"middle"}">${fmtD(p.datum).slice(0,6)}${p.datum.slice(2,4)}</text>`).join("")}</svg>`;
 }
+function infoBox(key){
+  const x=D.info&&D.info[key];if(!x) return "";
+  return `<div class="info" onclick="event.stopPropagation()">${esc(x.kurz)}${(x.links||[]).map(l=>`<a class="dc" href="${esc(l.u)}" target="_blank" rel="noopener">📖 ${esc(l.t)} im DocCheck Flexikon</a>`).join("")}</div>`;
+}
+function tm(id){openMed=openMed===id?null:id;render()}
+function mi(m){return openMed===m.id?infoBox(m.wirkstoff||m.handelsname):""}
 function vLabs(){
   const ser=labSeries(),groups={};ser.forEach(s=>(groups[s.gruppe]=groups[s.gruppe]||[]).push(s));
   const dates=[...new Set(D.labs.map(l=>l.datum))].sort().reverse();
-  return `<div class="small" style="margin-top:6px">Befunde: ${dates.map(fmtD).join(", ")} · Tippen für Verlauf</div>`+
+  return `<div class="small" style="margin-top:6px">Befunde: ${dates.map(fmtD).join(", ")} · Tippen für Erklärung & Verlauf</div>`+
   Object.entries(groups).map(([g,list])=>`<div class="card"><h2>${esc(g)}</h2>${list.map(s=>{const l=s.pts[s.pts.length-1],st=status(l),op=openLab===s.name;
     return `<div class="row" onclick="openLab=${op?"null":`'${esc(s.name)}'`};render()"><span class="dot d-${st}"></span><span class="n">${esc(s.name)}<div class="small">Norm ${esc(l.ref_text||"–")}</div></span><span class="v">${l.wert!=null?num(l.wert):esc(l.wert_text||"")} <span class="small">${esc(l.einheit||"")}</span></span></div>
-    ${op?`<div style="padding:4px 0 10px">${chart(s.pts)}${s.pts.slice().reverse().map(p=>`<div class="small">${fmtD(p.datum)}: ${p.wert!=null?num(p.wert):esc(p.wert_text||"")} ${esc(p.einheit||"")}</div>`).join("")}</div>`:""}`}).join("")}</div>`).join("")+
+    ${op?`<div style="padding:4px 0 10px">${infoBox(s.name)}${chart(s.pts)}${s.pts.slice().reverse().map(p=>`<div class="small">${fmtD(p.datum)}: ${p.wert!=null?num(p.wert):esc(p.wert_text||"")} ${esc(p.einheit||"")}</div>`).join("")}</div>`:""}`}).join("")}</div>`).join("")+
   `<div class="small" style="text-align:center">Neue Befunde: Foto an Claude schicken.</div>`;
 }
 
 function vMeds(){
   const seg=`<div class="seg"><button class="${medView==="zeit"?"on":""}" onclick="medView='zeit';render()">Tageszeit</button><button class="${medView==="liste"?"on":""}" onclick="medView='liste';render()">Liste</button><button class="${medView==="log"?"on":""}" onclick="medView='log';render()">Änderungen</button><button class="${medView==="arzt"?"on":""}" onclick="medView='arzt';render()">Für Arzt</button></div>`;
   const dauer=D.meds.filter(m=>m.abschnitt==="dauer"),bes=D.meds.filter(m=>m.abschnitt==="besonders"),bed=D.meds.filter(m=>m.abschnitt==="bedarf");
-  const nm=m=>`<b>${esc(m.wirkstoff||m.handelsname)}</b> ${esc(m.staerke||"")}`;
+  const nm=m=>`<b>${esc(m.wirkstoff||m.handelsname)}</b> ${esc(m.staerke||"")} <span class="ii">ⓘ</span>`;
   if(medView==="zeit"){
     const slots=[["mo","🌅 Morgens"],["mi","☀️ Mittags"],["ab","🌆 Abends"],["na","🌙 Zur Nacht"]];
     return seg+`<div class="card">${slots.map(([k,l])=>{const list=dauer.filter(m=>m[k]&&m[k]!=="0");
-      return `<div class="tz">${l} <span class="pill p-ac">${list.length}</span></div>${list.map(m=>`<div class="med">${m[k]!=="1"?esc(m[k])+" × ":""}${nm(m)}<div class="small">${esc([m.grund,m.hinweis].filter(Boolean).join(" · "))}</div></div>`).join("")}`}).join("")}
-      ${dauer.filter(m=>!["mo","mi","ab","na"].some(k=>m[k]&&m[k]!=="0")).map(m=>`<div class="tz">🔁 Sonstiges</div><div class="med">${nm(m)}<div class="small">${esc(m.hinweis||"")}</div></div>`).join("")}</div>
-      <div class="card"><h2>Zu besonderen Zeiten</h2>${bes.map(m=>`<div class="med">${nm(m)}<div class="small">${esc([m.hinweis,[m.mo,m.mi,m.ab,m.na].every(x=>x)?[m.mo,m.mi,m.ab,m.na].join("-"):"",m.grund].filter(Boolean).join(" · "))}</div></div>`).join("")}</div>
-      <div class="card"><h2>Bei Bedarf</h2>${bed.map(m=>`<div class="med">${nm(m)}<div class="small">${esc([m.hinweis,[m.mo,m.mi,m.ab,m.na].every(x=>x)?"bis "+[m.mo,m.mi,m.ab,m.na].join("-")+" "+(m.einheit||""):"",m.grund].filter(Boolean).join(" · "))}</div></div>`).join("")}</div>`;
+      return `<div class="tz">${l} <span class="pill p-ac">${list.length}</span></div>${list.map(m=>`<div class="med" onclick="tm(${m.id})">${m[k]!=="1"?esc(m[k])+" × ":""}${nm(m)}<div class="small">${esc([m.grund,m.hinweis].filter(Boolean).join(" · "))}</div>${mi(m)}</div>`).join("")}`}).join("")}
+      ${dauer.filter(m=>!["mo","mi","ab","na"].some(k=>m[k]&&m[k]!=="0")).map(m=>`<div class="tz">🔁 Sonstiges</div><div class="med" onclick="tm(${m.id})">${nm(m)}<div class="small">${esc(m.hinweis||"")}</div>${mi(m)}</div>`).join("")}</div>
+      <div class="card"><h2>Zu besonderen Zeiten</h2>${bes.map(m=>`<div class="med" onclick="tm(${m.id})">${nm(m)}<div class="small">${esc([m.hinweis,[m.mo,m.mi,m.ab,m.na].every(x=>x)?[m.mo,m.mi,m.ab,m.na].join("-"):"",m.grund].filter(Boolean).join(" · "))}</div>${mi(m)}</div>`).join("")}</div>
+      <div class="card"><h2>Bei Bedarf</h2>${bed.map(m=>`<div class="med" onclick="tm(${m.id})">${nm(m)}<div class="small">${esc([m.hinweis,[m.mo,m.mi,m.ab,m.na].every(x=>x)?"bis "+[m.mo,m.mi,m.ab,m.na].join("-")+" "+(m.einheit||""):"",m.grund].filter(Boolean).join(" · "))}</div>${mi(m)}</div>`).join("")}</div>`;
   }
   if(medView==="arzt") return seg+vArzt();
   if(medView==="liste"){
-    const blk=(t,l)=>`<div class="card"><h2>${t}</h2>${l.map(m=>`<div class="med">${nm(m)} · ${esc(m.form||"")}<div class="small">${esc(m.handelsname)}</div><div class="small">${[m.mo,m.mi,m.ab,m.na].every(x=>x)?[m.mo,m.mi,m.ab,m.na].join(" - ")+(m.einheit?" "+esc(m.einheit):""):""} ${esc([m.hinweis,m.grund].filter(Boolean).join(" · "))}</div></div>`).join("")}</div>`;
+    const blk=(t,l)=>`<div class="card"><h2>${t}</h2>${l.map(m=>`<div class="med" onclick="tm(${m.id})">${nm(m)} · ${esc(m.form||"")}<div class="small">${esc(m.handelsname)}</div><div class="small">${[m.mo,m.mi,m.ab,m.na].every(x=>x)?[m.mo,m.mi,m.ab,m.na].join(" - ")+(m.einheit?" "+esc(m.einheit):""):""} ${esc([m.hinweis,m.grund].filter(Boolean).join(" · "))}</div>${mi(m)}</div>`).join("")}</div>`;
     return seg+blk("Dauermedikation",dauer)+blk("Zu besonderen Zeiten",bes)+blk("Bedarfsmedikation",bed);
   }
   return seg+`<div class="card"><h2>Änderungsprotokoll</h2>${D.log.map(e=>`<div class="row"><span class="n">${esc(e.text)}<div class="small">${esc(e.art)}</div></span><span class="v small">${fmtD(e.datum)}</span></div>`).join("")||'<div class="empty">Noch nichts</div>'}</div>`;
