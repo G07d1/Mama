@@ -283,8 +283,8 @@ addEventListener("resize",fitBmp);
 function vDiag(){
   const g={};(D.diag||[]).forEach(d=>(g[d.gruppe]=g[d.gruppe]||[]).push(d));
   const q=[...new Set((D.diag||[]).map(d=>d.quelle).filter(Boolean))];
-  return `<div class="small" style="margin-top:6px">${(D.diag||[]).length} Diagnosen · Quelle: ${esc(q.join(", "))} · Tippen für Erklärung</div>`+
-  Object.entries(g).map(([k,l])=>`<div class="card"><h2>${esc(k)}</h2>${l.map(d=>`<div class="med" onclick="openDiag=openDiag===${d.id}?null:${d.id};render()">${esc(d.text)} <span class="ii">ⓘ</span>${openDiag===d.id?infoBox(d.text):""}</div>`).join("")}</div>`).join("");
+  return `<div class="small" style="margin-top:6px">${(D.diag||[]).length} Diagnosen · Tippen für Erklärung</div>`+
+  Object.entries(g).map(([k,l])=>`<div class="card"><h2>${esc(k)}</h2>${l.map(d=>`<div class="med" onclick="openDiag=openDiag===${d.id}?null:${d.id};render()">${esc(d.text)} <span class="ii">ⓘ</span>${openDiag===d.id?infoBox(d.text)+(d.quelle?`<div class="small">Quelle: ${esc(d.quelle)}</div>`:""):""}</div>`).join("")}</div>`).join("");
 }
 
 function vQs(){
